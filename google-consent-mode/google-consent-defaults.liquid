@@ -1,0 +1,26 @@
+{% comment %}
+  Google Consent Defaults
+
+  Sets all Google consent parameters to denied by default so any
+  Google tag fires in restricted/cookieless mode until consent is
+  granted. Pairs with google-consent-listener.liquid.
+
+  Place right after the opening <head> tag in theme.liquid.
+{% endcomment %}
+
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('consent', 'default', {
+    'ad_personalization': 'denied',
+    'ad_storage': 'denied',
+    'ad_user_data': 'denied',
+    'analytics_storage': 'denied',
+    'functionality_storage': 'granted',
+    'personalization_storage': 'denied',
+    'security_storage': 'granted',
+    'wait_for_update': 2000,
+  });
+  gtag("set", "ads_data_redaction", true);
+  gtag("set", "url_passthrough", true);
+</script>

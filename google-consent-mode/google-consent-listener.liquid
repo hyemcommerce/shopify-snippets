@@ -1,0 +1,87 @@
+{% comment %}
+  Google Consent Listener
+
+  Listens for visitor consent changes via Shopify's Customer Privacy
+  API and updates Google Consent Mode parameters. Pairs with
+  google-consent-defaults.liquid.
+
+  Place after {{ content_for_header }} in theme.liquid.
+{% endcomment %}
+
+<script>
+  window.Shopify = window.Shopify || {};
+  window.Shopify.loadFeatures(
+    [
+      {
+        name: 'consent-tracking-api',
+        version: '0.1',
+      }
+    ],
+    function(error) {
+      if (error) {
+        console.error('Error loading Customer Privacy API:', error);
+        return;
+      }
+
+      var updateGoogleConsent = function(consent) {
+        if (!consent) return;
+        gtag('consent', 'update', {
+          'analytics_storage': consent.analytics === "yes" ? 'granted' : 'denied',
+          'personalization_storage': consent.preferences === "yes" ? 'granted' : 'denied',
+          'ad_personalization': consent.marketing === "yes" ? 'granted' : 'denied',
+          'ad_storage': consent.marketing === "yes" ? 'granted' : 'denied',
+          'ad_user_data': consent.marketing === "yes" ? 'granted' : 'denied',
+          'functionality_storage': 'granted',
+          'security_storage': 'granted'
+        });
+
+        // Once marketing consent is granted, disable redaction and
+        // url_passthrough so Google can use the data fully.
+        if (consent.marketing === "yes") {
+          gtag("set", "ads_data_redaction", false);
+          gtag("set", "url_passthrough", false);
+        }
+      };
+
+      // Returning visitors: check current state on load.
+      var interval = setInterval(function() {
+        if (window.Shopify.customerPrivacy) {
+          clearInterval(interval);
+          var currentConsent = window.Shopify.customerPrivacy.currentVisitorConsent && window.Shopify.customerPrivacy.currentVisitorConsent();
+          // Skip if no decision yet (empty strings) - defaults already cover this.
+          if (currentConsent && currentConsent.marketing !== "") {
+            updateGoogleConsent(currentConsent);
+          }
+        }
+      }, 100);
+
+      // New consent: visitor interacts with the cookie banner.
+      document.addEventListener('visitorConsentCollected', function() {
+        var consentInterval = setInterval(function() {
+          if (window.Shopify.customerPrivacy) {
+            clearInterval(consentInterval);
+
+            var analytics = window.Shopify.customerPrivacy.analyticsProcessingAllowed();
+            var personalisation = window.Shopify.customerPrivacy.preferencesProcessingAllowed();
+            var marketing = window.Shopify.customerPrivacy.marketingAllowed();
+
+            gtag('consent', 'update', {
+              'analytics_storage': analytics === true ? 'granted' : 'denied',
+              'personalization_storage': personalisation === true ? 'granted' : 'denied',
+              'ad_personalization': marketing === true ? 'granted' : 'denied',
+              'ad_storage': marketing === true ? 'granted' : 'denied',
+              'ad_user_data': marketing === true ? 'granted' : 'denied',
+              'functionality_storage': 'granted',
+              'security_storage': 'granted'
+            });
+
+            if (marketing === true) {
+              gtag("set", "ads_data_redaction", false);
+              gtag("set", "url_passthrough", false);
+            }
+          }
+        }, 100);
+      });
+    }
+  );
+</script>

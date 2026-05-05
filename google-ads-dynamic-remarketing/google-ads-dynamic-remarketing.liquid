@@ -1,0 +1,65 @@
+{% comment %}
+  Google Ads Dynamic Remarketing Events
+
+  Fires Google Ads on-site dynamic remarketing events with country-scoped
+  product IDs that match international Merchant Center feed item IDs.
+
+  Place after {{ content_for_header }} in theme.liquid.
+
+  Configure:
+  - google_conversion_id (your Google Ads conversion ID)
+  - currency-to-country mapping (match your active feeds)
+{% endcomment %}
+
+{% assign google_conversion_id = "123456789" %}
+
+{% comment %}
+  Resolve country from cart currency for product ID prefixes.
+  Extend or trim to match your active feeds.
+{% endcomment %}
+{% assign shopify_store_country = 'GB' %}
+{% if cart.currency.iso_code == 'USD' %}
+  {% assign shopify_store_country = 'US' %}
+{% elsif cart.currency.iso_code == 'EUR' %}
+  {% assign shopify_store_country = 'EU' %}
+{% endif %}
+
+{% comment %}
+  Determine the dynamic remarketing event and items based on page template.
+  Product IDs use the shopify_XX_productid_variantid format to match
+  the default Shopify Merchant Center feed item IDs. The country code
+  (XX) comes from shopify_store_country resolved above.
+{% endcomment %}
+{% assign google_event = false %}
+{% assign google_items = false %}
+{% assign google_value = false %}
+
+{% if template contains 'cart' %}
+  {% assign google_event = 'add_to_cart' %}
+  {% capture google_items %}{% for item in cart.items %}{'id':'shopify_{{ shopify_store_country }}_{{ item.product.id }}_{{ item.variant.id }}','google_business_vertical': 'retail'}{% unless forloop.last %}, {% endunless %}{% endfor %}{% endcapture %}
+  {% assign google_value = cart.total_price %}
+
+{% elsif template contains 'collection' %}
+  {% assign google_event = 'view_item_list' %}
+  {% capture google_items %}{% for item in collection.products limit:5 %}{'id':'shopify_{{ shopify_store_country }}_{{ item.id }}_{{ item.variants.first.id }}','google_business_vertical': 'retail'}{% unless forloop.last %}, {% endunless %}{% endfor %}{% endcapture %}
+
+{% elsif template contains 'product' %}
+  {% assign google_event = 'view_item' %}
+  {% capture google_items %}{'id':'shopify_{{ shopify_store_country }}_{{ product.id }}_{{ product.selected_or_first_available_variant.id }}','google_business_vertical': 'retail'}{% endcapture %}
+  {% assign google_value = product.selected_or_first_available_variant.price %}
+
+{% elsif template contains 'search' %}
+  {% assign google_event = 'view_search_results' %}
+  {% capture google_items %}{% for item in search.results limit:5 %}{'id':'shopify_{{ shopify_store_country }}_{{ item.id }}_{{ item.variants.first.id }}','google_business_vertical': 'retail'}{% unless forloop.last %}, {% endunless %}{% endfor %}{% endcapture %}
+
+{% endif %}
+
+{% if google_event %}
+<script>
+  gtag('event', '{{ google_event }}', {
+    'send_to': 'AW-{{ google_conversion_id }}',
+    {% if google_value %}'value': '{{ google_value | divided_by: 100.0 }}',{% endif %}
+    'items': [{{ google_items }}]
+  });
+</script>
+{% endif %}
